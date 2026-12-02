@@ -1,9 +1,18 @@
 name: CI
 
+# Two tiers. A pull request runs only the jobs for the apps it changes, and nothing for notes (the `changes` job,
+# scripts/ci-changes.mjs). Everything, the slow checks included (react-app, expo-app, extract, system-apply, eject),
+# runs on a push to main, every night, by hand, on the Version Packages PR, on a PR labelled `full-ci`, and on any
+# PR that changes something shared (packages/, root package files, scripts/, tests/, .github/ …). A break only the
+# slow checks catch shows up on main or overnight rather than on the PR: that's the trade for fast PRs.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,7 +27,45 @@ env:
   HALFTONE_STRICT: '1'
 
 jobs:
+  # Which jobs this run needs. Every job below waits for it and runs when its app changed or `full` is set.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      mobile: ${{ steps.pick.outputs.mobile }}
+      web: ${{ steps.pick.outputs.web }}
+      vite: ${{ steps.pick.outputs.vite }}
+      docs: ${{ steps.pick.outputs.docs }}
+      full: ${{ steps.pick.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: The rules' own tests
+        run: node --test scripts/ci-changes.test.mjs
+
+      - name: Pick the jobs
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ] || [ "$FULL_LABEL" = true ] || [[ "$HEAD_REF" == changeset-release/* ]]; then
+            printf 'mobile=true\nweb=true\nvite=true\ndocs=true\nfull=true\n' | tee -a "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BASE...$HEAD" | node scripts/ci-changes.mjs | tee -a "$GITHUB_OUTPUT"
+          fi
+
   mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -68,6 +115,8 @@ jobs:
         run: npm run export:web
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -123,6 +172,8 @@ jobs:
   # with `halftone-tokens init` from this commit and every kit component from this commit's registry, then built
   # and opened in Chromium (scripts/react-app-check.mjs). It fails when a kit component starts to need Next.js.
   react-app:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -147,6 +198,8 @@ jobs:
   # says, with `halftone-tokens init` from this commit and every kit component from this commit's registry, then
   # exported for the web and opened in Chromium (scripts/expo-app-check.mjs). The native look is checked by hand.
   expo-app:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -171,6 +224,8 @@ jobs:
   # (scripts/vite-sync.mjs), and copied out on its own it must pass every gate and run, Worker and all, in Chromium
   # (scripts/vite-check.mjs).
   vite:
+    needs: changes
+    if: needs.changes.outputs.vite == 'true' || needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -198,6 +253,8 @@ jobs:
         run: npm run check:vite
 
   tokens:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -221,6 +278,8 @@ jobs:
   # published leg fails if an app starts to need tokens-package code that hasn't been released, so it is skipped
   # while .changeset/ holds unreleased changesets (npm is known to lag then) and comes back once they are released.
   extract:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     name: extract (${{ matrix.app }}${{ matrix.tokens == 'published' && ', published tokens' || '' }})
     runs-on: ubuntu-latest
     strategy:
@@ -302,6 +361,8 @@ jobs:
   # extra, all four components) applied to each kit copied out, then every gate. extract only applies a theme code;
   # a system with overrides is what Studio's Use system hands most people, and it once broke typecheck (1.3.0).
   system-apply:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     name: system apply (${{ matrix.app }})
     runs-on: ubuntu-latest
     strategy:
@@ -343,24 +404,19 @@ jobs:
 
   # The samples go one at a time on real projects, so each one ejects on its own (and all of them together),
   # and every gate that could notice a dangling reference runs on what is left, bundle included. The extract
-  # job above ejects everything from a standalone copy; this one covers the partial ejects.
+  # job above ejects everything from a standalone copy; this one covers the partial ejects. One job per kit, the
+  # sets one after another, the kit's folder put back between them (one install instead of one per set).
   eject:
-    name: eject (${{ matrix.app }}, ${{ matrix.samples }})
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    name: eject (${{ matrix.app }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { app: mobile, samples: all }
-          - { app: mobile, samples: shop }
-          - { app: mobile, samples: habits }
-          - { app: mobile, samples: northwind }
-          - { app: web, samples: all }
-          - { app: web, samples: northwind }
-          - { app: web, samples: dashboard landing }
-          - { app: web, samples: assistant }
-          - { app: web, samples: shop }
-          - { app: web, samples: habits }
+          - { app: mobile, sets: 'all|shop|habits|northwind' }
+          - { app: web, sets: 'all|northwind|dashboard landing|assistant|shop|habits' }
     defaults:
       run:
         working-directory: apps/${{ matrix.app }}
@@ -375,21 +431,29 @@ jobs:
       - run: npm ci
         working-directory: .
 
-      # Through setup, as a new project does it (its --eject runs eject-samples; no theme in the monorepo, no eas init).
-      - name: Eject ${{ matrix.samples }}
-        run: npm run setup -- --yes --name "Acme Test" --eject "${{ matrix.samples }}" ${{ matrix.app == 'mobile' && '--no-eas-init' || '' }} && npm run eject-samples -- --status
-
-      - name: Gates pass on what is left
+      # Through setup, as a new project does it (its --eject runs eject-samples; no theme in the monorepo, no eas init),
+      # then the gates on what is left. Between sets: tracked files back, new files gone, .env.local (ignored) gone.
+      - name: Each set ejects, and the gates pass on what is left
         run: |
-          if [ "${{ matrix.app }}" = mobile ]; then
-            npm run typecheck && npm run lint -- --max-warnings 0 && npm run lint:rules && npm run registry:build -- --check && npm run export:web
-          else
-            npm run typecheck && npm run lint && npm run lint:rules && npm run registry:build -- --check && npm run build
-          fi
+          IFS='|' read -ra sets <<< "${{ matrix.sets }}"
+          for samples in "${sets[@]}"; do
+            echo "::group::Eject $samples"
+            git checkout -- . && git clean -fdq . && rm -f .env.local
+            npm run setup -- --yes --name "Acme Test" --eject "$samples" ${{ matrix.app == 'mobile' && '--no-eas-init' || '' }}
+            npm run eject-samples -- --status
+            if [ "${{ matrix.app }}" = mobile ]; then
+              npm run typecheck && npm run lint -- --max-warnings 0 && npm run lint:rules && npm run registry:build -- --check && npm run export:web
+            else
+              npm run typecheck && npm run lint && npm run lint:rules && npm run registry:build -- --check && npm run build
+            fi
+            echo "::endgroup::"
+          done
 
   # The docs site: tokens, generated content, both kits' exports (mobile under /m, web under /w), both
   # registries under /r, the static Next export, then every internal link, accessibility and the TypeScript.
   docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:

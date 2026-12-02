@@ -59,6 +59,21 @@ kit.json        The kit's name and addresses, read by the generators.
 - CI's `extract` job copies apps/mobile out of the repo and runs its checks standalone. If it fails, an app
   has started depending on something outside its folder.
 
+## Changes and CI
+
+- **Docs and notes go straight to `main`; code goes through a PR.** Notes are `feedback/`, `apps/docs/design/`,
+  READMEs, the agent guides, the roadmap, changeset text and skills (`scripts/ci-changes.mjs` lists them). Anything
+  else (an app, a package, a script, `.github/`) gets a PR. *Why:* a note can't break a build, and waiting on CI for
+  one is the slowest part of a small change.
+- **CI has two tiers** (`.github/workflows/ci.yml`). A PR runs only the jobs for the apps it changes: `mobile`, `web`
+  (with `vite`), `vite` or `docs`. Notes run nothing. The slow checks (`react-app`, `expo-app`, `extract`,
+  `system-apply`, `eject`, `tokens`) run on every push to `main`, nightly, on the Version Packages PR, on a PR that
+  changes something shared (`packages/`, root package files, `scripts/`, `tests/`, `.github/`), or on a PR labelled
+  `full-ci`. *Why:* PRs stay quick. A break only the slow checks catch shows up on `main` or overnight; fix it there.
+  Label a risky PR `full-ci` to catch it first.
+- A new folder at the root, or a new kind of note, needs a line in `scripts/ci-changes.mjs` and its test, or it runs
+  the full set.
+
 ## Skills
 
 The mobile kit's skills (`add-component`, `apply-theme`, `qc-pass`, `transcript-to-prototype`) live in
