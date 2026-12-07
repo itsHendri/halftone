@@ -9,10 +9,10 @@ agents that build only from what the kits ship. Free, open, and run by your own 
 **Plan before building.** Every phase below gets its own plan first, with wireframes when it has UI, and is built
 only once that plan is agreed. Where the UX is still open, the item lists the questions its plan has to answer.
 
-**Where we left off (2026-11-08).** Everything below marked Done is merged on `main`, and `@halftone-ds/tokens` 1.4.0
-is published (Version Packages #90: the Phase 6.1 component properties, tint roles and flat fields, and
-`halftone-tokens init` for web and Expo apps). What comes next is not chosen yet: "The thinking beside the screens"
-was passed over for now, and the candidates are under "Ideas waiting for a decision".
+**Where we left off (2026-12-07).** Everything below marked Done is merged on `main`. `@halftone-ds/tokens` 1.6.1
+brings the brand importer and real Google Fonts weights (#118, #122). CI runs in two tiers (#121). **Next:** the local
+brand MCP, phase 2 of "Halftone as the home for brands". It starts from `feedback/2026-12-07-local-mcp-brief.md` in a
+session of its own: plan first, as always.
 
 ## Done: trust and pitch
 
@@ -150,6 +150,20 @@ From a look at Tweakpane, DialKit and Toolcraft (ideas only: no dependency on an
   standard easing; the native kit's animations read `MOTION`. The docs site's live theme reaches the kit previews' motion
   too.
 
+## Done: a brand's own tokens in, and faster CI (2026-11-27 to 2026-12-07)
+
+- **`halftone-tokens import`** (1.6.0, #118): a brand's own DTCG `tokens.json` becomes a Halftone system. It reads
+  the brand's own names, keeps its colours exactly, seeds the ramps, keeps what no slot holds under the system's new
+  `tokens` section, and prints one note per guess. Strategy: `apps/docs/design/brand-home.md`. Plan:
+  `feedback/2026-11-27-brand-import-plan.md`.
+- **The brand test** (1.6.1, #122): run on Lisbon Tag, SwissBorg and Hendri. A Google font outside the curated list
+  now loads only the weights it has (`lib/theme/google-weights.mjs`). A grey dark page seeds the neutral. A brand
+  colour below AA as text leaves primary to its nearest AA step. The three brands' systems live in Studio, in
+  `brands/<slug>/identity/system.halftone.json`.
+- **Next 16.4.6** (#119): Google Fonts' `/l/font?…&…` URLs broke Turbopack builds (vercel/next.js#99114).
+- **Two-tier CI** (#121): a PR runs only its apps' jobs (`scripts/ci-changes.mjs`). The full set runs on `main`,
+  nightly, on release PRs and with a `full-ci` label. Docs and notes go straight to `main` (root `AGENTS.md`).
+
 ## Planned, not started: the thinking beside the screens
 
 A prototype keeps its reasoning next to its screens, in both kits. Learned from Design Studio
@@ -177,8 +191,9 @@ each needs its plan first.
 - **Halftone as the home for brands** (proposed 2026-11-17; notes in `apps/docs/design/brand-home.md`): a brand
   package (the system, plain DTCG tokens for what the kits don't read, voice, visual rules, assets) served to any agent
   through an MCP to any agent, and on to slides, social and charts as well as apps. Identity only, agencies first. It
-  starts with an importer that maps a brand's tokens onto Halftone's roles, then the package and a local MCP, and it
-  gives the Studio MCP and Phase 7 below a sharper purpose.
+  gives the Studio MCP and Phase 7 below a sharper purpose. **Under way:** phase 0, the importer, is done (1.6). The
+  brand package (phase 1) waits, because Studio's brand folders already serve as one. Next is phase 2, the local MCP:
+  `feedback/2026-12-07-local-mcp-brief.md`.
 - **Component editing, round two.** Feedback from using the open-card editor, then more components as editable
   cards: Card, Tabs, Switch and Checkbox, Avatar, the Select menu (the recipe's reserved card and tab style bits).
 - **A theme from a URL, landing in the Studio** (moved up from "Later: agent reach"): a site becomes a full editable

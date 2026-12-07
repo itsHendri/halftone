@@ -191,6 +191,16 @@ Each needs its own plan first.
 
 Phases 0–2 are useful to Hendri even if nobody else ever pays.
 
+**Where it stands (2026-12-07).**
+- **Phase 0 is done:** `halftone-tokens import`, in 1.6.0 and 1.6.1.
+  - Run on Lisbon Tag, SwissBorg and Hendri, the test found that Google fonts outside the curated list asked for
+    weights they don't have. It also found the neutral and primary choices behind Lisbon Tag's brown dark mode and
+    SwissBorg's 2.3:1 link text. 1.6.1 fixes all three.
+  - Their systems live in Studio, in `brands/<slug>/identity/system.halftone.json`.
+- **Phase 1 waits:** Studio's brand folders (`brand.md`, `identity/`, `assets/`) already work as the package. A spec
+  and `brand check` can come once a second person's brands need them.
+- **Phase 2 is next:** the local MCP over those folders. The brief is `feedback/2026-12-07-local-mcp-brief.md`.
+
 ## What breaks
 
 - **Slides and social are a third kit** (high): build them after the package proves itself.
