@@ -49,7 +49,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "fonts:refresh": "node scripts/google-weights.mjs"
   },
   "dependencies": {
     "style-dictionary": "^5.5.5"

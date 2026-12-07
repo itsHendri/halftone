@@ -16,6 +16,8 @@
  *   fontsource  'static' when only @fontsource/<id> exists; every other family has @fontsource-variable/<id>
  *               (for a shadcn project: lib/theme/shadcn.mjs shadcnFont)
  */
+import { GOOGLE_WEIGHTS } from './google-weights.mjs';
+
 export const FONTS = [
   { id: 'system', family: 'System', category: 'sans', weights: [400, 500, 600, 700, 800], system: true },
   { id: 'inter', family: 'Inter', category: 'sans', weights: [400, 500, 600, 700], expoPrefix: 'Inter' },
@@ -45,17 +47,35 @@ export const FONTS = [
 
 export const fontById = (id) => FONTS.find((f) => f.id === id);
 
+const KIT_WEIGHTS = [400, 500, 600, 700];
+let googleWeights;
+
+/**
+ * The weights to load for a Google Fonts family: the ones it has from 400–700 (Lato: 400 and 700; Fragment Mono: 400),
+ * or, with none there, its one nearest to that range. A family the table doesn't know loads 400–700.
+ */
+export function familyWeights(family) {
+  googleWeights ??= new Map(Object.entries(GOOGLE_WEIGHTS).map(([name, digits]) => [name.toLowerCase(), [...digits].map((d) => Number(d) * 100)]));
+  const has = googleWeights.get(String(family).trim().toLowerCase());
+  if (!has) return [...KIT_WEIGHTS];
+  const inRange = has.filter((w) => KIT_WEIGHTS.includes(w));
+  if (inRange.length) return inRange;
+  const distance = (w) => (w < 400 ? 400 - w : w - 700);
+  return [has.reduce((best, w) => (distance(w) < distance(best) ? w : best))];
+}
+
 /**
  * A font for any Google Fonts family (a system's fonts can be any): its curated entry, or one made from the
  * name the way @expo-google-fonts and next/font name it ('Inter Tight' → inter-tight, InterTight_600SemiBold,
- * Inter_Tight), loading 400–700. A family without one of those weights fails to load; pick weights in the Studio.
+ * Inter_Tight), loading the weights it has from 400–700 (familyWeights). next/font and @expo-google-fonts both
+ * fail on a weight a family doesn't have; a class asking for a missing one gets the nearest (nearestWeight).
  */
 export function fontByFamily(family) {
   const name = String(family).trim();
   const curated = FONTS.find((f) => f.family.toLowerCase() === name.toLowerCase());
   if (curated) return curated;
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return { id, family: name, category: 'sans', weights: [400, 500, 600, 700], expoPrefix: name.replace(/[^A-Za-z0-9]/g, '') };
+  return { id, family: name, category: 'sans', weights: familyWeights(name), expoPrefix: name.replace(/[^A-Za-z0-9]/g, '') };
 }
 
 /** The nearest loaded weight of a font to the one a class asks for. */

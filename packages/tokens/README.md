@@ -181,11 +181,14 @@ words, and writes a system:
   extra colour. With no dark set, dark is generated.
 - **Roles by name** (`background-secondary` → muted, `stroke` → border, `brand` → primary when there's no `primary`),
   as the brand's exact hex: the fixer never moves them, so a pairing below AA is a warning. A "muted" that reads as
-  text on the page becomes `muted-foreground`. A see-through colour is mixed onto its page.
+  text on the page becomes `muted-foreground`. A see-through colour is mixed onto its page. A brand colour that reads
+  below 4.5:1 as text on its page stays the ramp's seed, and primary becomes the brand's nearest own step that reads (or,
+  with none, the generator's choice, which the fixer keeps at AA).
 - **Ramps:** brand from primary, neutral and the statuses from a numbered family that holds their colour, its steps
-  kept.
+  kept. With no neutral family, a grey dark page seeds the neutral, else a tinted light page.
 - **Fonts** when the family is on Google Fonts (the CLI asks; `--offline` skips, `--google` vouches); others stay out.
-  **Corners and shadows** by name or by size.
+  A Google family loads only the weights it has from 400 to 700 (`familyWeights`; refresh the table with
+  `npm run fonts:refresh -w packages/tokens`). **Corners and shadows** by name or by size.
 - **Everything else** (spacing, a line weight, a grid) goes in the system's `tokens` section, whole: not drawn by the
   kits, carried into `tokens.json`'s record. A system with it has no `ht-` code.
 

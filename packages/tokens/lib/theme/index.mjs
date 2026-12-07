@@ -7,7 +7,7 @@ export { generateTheme } from './generate.mjs';
 export { encodeRecipe, decodeRecipe, isThemeCode } from './codec.mjs';
 export { bezierCss, DURATION_NAMES, EASING_NAMES, MOTION_DEFAULTS, MOTION_USE, motionFor, scaleSpring, SPEED, SPRING_NAMES, springCss } from './motion.mjs';
 export { DEFAULT_RECIPE, defaultMotion, defaultStyles, defaultTypeset, MOTION_KEYS, FLOW, LEADING, OPTIONS, normalizeRecipe, sameRecipe, RECIPE_VERSION, resolveTextStyles, STYLE_KEYS, TEXT_DEFAULTS, TEXT_STYLES, textEdits, TYPESET_KEYS } from './recipe.mjs';
-export { FONTS, fontByFamily, fontById, googleFontsHref } from './fonts.mjs';
+export { FONTS, familyWeights, fontByFamily, fontById, googleFontsHref } from './fonts.mjs';
 export { PRESETS, presetById } from './presets.mjs';
 export { motionVars, styleVars, textStyleVars, themeTextStyles, themeVars, themeCss, themeHex, typeVars } from './vars.mjs';
 export { applyRecipe, themeStatus, THEME_EXTENSION } from './apply.mjs';

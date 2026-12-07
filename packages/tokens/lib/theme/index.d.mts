@@ -257,6 +257,8 @@ export function isThemeCode(value: unknown): boolean;
 export function fontById(id: string): Font | undefined;
 /** The curated font for a family, or one made from any Google Fonts family name (400–700). */
 export function fontByFamily(family: string): Font;
+/** The weights to load for a Google Fonts family: those it has from 400–700, else its nearest one; unknown: 400–700. */
+export function familyWeights(family: string): number[];
 export function googleFontsHref(ids: string[]): string | null;
 export function presetById(id: string): Preset | undefined;
 export function defaultTypeset(recipe: Recipe): boolean;

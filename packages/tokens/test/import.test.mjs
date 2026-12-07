@@ -217,3 +217,35 @@ test('halftone-tokens import writes the system, lists what it guessed, and never
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a grey dark page seeds the neutral, so a warm light page does not tint dark surfaces', () => {
+  const { system, notes } = systemFromTokens({
+    theme: {
+      $type: 'color',
+      day: { background: c('#f4efe6'), foreground: c('#0b3d6e'), primary: c('#0b3d6e') },
+      night: { background: c('#161616'), foreground: c('#f4efe6'), primary: c('#f4efe6') },
+    },
+  });
+  assert.equal(system.colors.neutral.seed, '#161616');
+  assert.equal(system.roles.background.light, '#f4efe6', 'the light page stays exact');
+  assert.ok(notes.some((n) => n.includes('from the dark background #161616, a grey')));
+});
+
+test("a brand colour that fails as text on its page seeds the ramp, and primary is the brand's nearest AA step", () => {
+  const { system, notes } = systemFromTokens(LEDGER, { name: 'Ledger' });
+  assert.equal(system.roles.primary.light, '#008262', '#01c38d on white is 2.28:1; green 700 reads');
+  assert.equal(system.roles['primary-foreground']?.light, undefined, 'its label goes back to the generator');
+  assert.equal(system.roles.primary.dark, '#01c38d', 'on the dark page it reads, so it stays');
+  assert.equal(system.recipe.brand, '#01c38d', 'still the seed');
+  assert.deepEqual(Object.keys(system.colors.brand.steps), ['50', '100', '500', '600', '700']);
+  assert.ok(notes.some((n) => n.startsWith('Primary #01c38d reads at 2.28:1 as text on the light page') && n.includes('palette.green.700 #008262')));
+});
+
+test('with no steps of its own to pick from, a failing brand colour leaves primary to the generator', () => {
+  const { system, notes } = systemFromTokens({ theme: { light: { $type: 'color', background: c('#ffffff'), foreground: c('#111111'), primary: c('#ffd23f') } } });
+  assert.equal(system.roles.primary, undefined);
+  assert.equal(system.recipe.brand, '#ffd23f');
+  assert.ok(notes.some((n) => n.includes('comes from the brand ramp, kept at AA')));
+  const { tokens } = applySystem(base, system);
+  assert.notEqual(tokens.semantic.color.primary.$value.light, '#ffd23f', 'generated, so the fixer can move it');
+});
