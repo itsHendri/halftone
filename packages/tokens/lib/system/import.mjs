@@ -74,6 +74,10 @@ const MODE_NAMES = { light: 'light', day: 'light', dark: 'dark', night: 'dark' }
  * so a muted colour this far from the page (WCAG ratio) is text: it maps to muted-foreground instead.
  */
 const TEXT_CONTRAST = 3;
+/** WCAG AA for body text: what primary needs on its page, since Halftone draws it as text too. */
+const TEXT_AA = 4.5;
+/** Below this OKLCH chroma a colour reads as grey. */
+const GREY_CHROMA = 0.012;
 const RAMP_KEYS = new Set([...STEPS, '0', '1000']);
 
 const FONT_GROUP = /^(font|fonts|font-family|font-families|family|families|typeface|typefaces|typography)$/;
@@ -358,9 +362,42 @@ export function systemFromTokens(input, { name, google } = {}) {
     return have.sort((a, b) => Math.abs(order.indexOf(a) - order.indexOf(target)) - Math.abs(order.indexOf(b) - order.indexOf(target)))[0];
   };
 
+  // Halftone draws primary as text too (links, a tone's text on the page), and never moves a colour mapped by hand or
+  // one on a step the brand set. A brand colour that doesn't read as text on its page stays the ramp's seed, and primary
+  // becomes the brand's own nearest step that does (SwissBorg's green 700 for its green 500), or, with no such step,
+  // the generator's choice, which the fixer keeps at AA. Its label goes back to the generator too, so it can flip.
+  const brandColors = { ...roles.primary };
+  for (const [mode, which] of [
+    [light, 'light'],
+    [dark, 'dark'],
+  ]) {
+    const hex = roles.primary?.[which];
+    const page = roles.background?.[which] ?? (mode && hasBackground(mode) ? bgOf(mode) : null);
+    if (!hex || !page) continue;
+    const ratio = contrast(hex, page);
+    if (ratio >= TEXT_AA) continue;
+    const family = familyOf(hex);
+    const have = family ? STEPS.filter((s) => s in family.steps) : [];
+    const at = have.findIndex((s) => family.steps[s].hex === hex);
+    // Away from the page: darker steps on a light page, lighter on a dark one.
+    const away = relativeLuminance(page) > 0.18 ? have.slice(at + 1) : have.slice(0, Math.max(at, 0)).reverse();
+    const step = away.find((s) => contrast(family.steps[s].hex, page) >= TEXT_AA);
+    if (roles['primary-foreground']) delete roles['primary-foreground'][which];
+    const why = `Primary ${hex} reads at ${ratio.toFixed(2)}:1 as text on the ${which} page (AA is ${TEXT_AA}:1)`;
+    if (step) {
+      const pick = family.steps[step].hex;
+      roles.primary[which] = pick;
+      notes.push(`${why}, so ${which} primary is ${family.path}.${step} ${pick} (${contrast(pick, page).toFixed(2)}:1); ${hex} stays the ramp's seed.`);
+    } else {
+      delete roles.primary[which];
+      notes.push(`${why}, so ${which} primary comes from the brand ramp, kept at AA; ${hex} stays the ramp's seed.`);
+    }
+  }
+  for (const role of ['primary', 'primary-foreground']) if (roles[role] && !Object.keys(roles[role]).length) delete roles[role];
+
   const colors = {};
   // Brand: primary in light, else dark; with no modes, a family named for the brand.
-  let brandSeed = roles.primary?.light ?? roles.primary?.dark;
+  let brandSeed = brandColors.light ?? brandColors.dark;
   let brandFamily = brandSeed && familyOf(brandSeed);
   if (!brandSeed) {
     brandFamily = families.find((f) => /^(brand|primary|accent)$/.test(norm(f.name)));
@@ -385,6 +422,10 @@ export function systemFromTokens(input, { name, google } = {}) {
     const mid = nearest(neutralFamily, '500');
     colors.neutral = { seed: neutralFamily.steps[mid].hex, steps };
     notes.push(`Neutral ramp: steps ${Object.keys(steps).join(', ')} from "${neutralFamily.path}".`);
+  } else if (roles.background?.dark && hexToOklchParts(roles.background.dark)[1] < GREY_CHROMA) {
+    // A grey dark page (Lisbon Tag's granite) says the brand's greys are neutral, even beside a warm light page.
+    colors.neutral = { seed: roles.background.dark };
+    notes.push(`Neutral ramp: generated from the dark background ${roles.background.dark}, a grey, so dark surfaces stay neutral.`);
   } else if (roles.background?.light && hexToOklchParts(roles.background.light)[1] > 0.005) {
     colors.neutral = { seed: roles.background.light };
     notes.push(`Neutral ramp: generated from the light background ${roles.background.light}, so the greys share its tint.`);
